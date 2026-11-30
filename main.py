@@ -20,7 +20,16 @@ def main():
     }
 
     # Run the LangGraph workflow
-    result = email_graph.invoke(initial_state)
+    try:
+        result = email_graph.invoke(initial_state)
+
+    except Exception as error:
+        print("\n========== ALFRED EMAIL ASSISTANT ==========")
+        print("Sorry! Alfred could not process this email.")
+        print(f"Error: {error}")
+        print("Please check your internet connection and Gemini API.")
+        print("============================================")
+        return
 
     # Display final results
     print("\n========== ALFRED EMAIL ASSISTANT ==========")
