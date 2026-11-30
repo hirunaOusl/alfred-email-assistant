@@ -1,22 +1,35 @@
 from state import EmailState
 from llm import llm
 
-def read_email(state: EmailState)-> dict:
-    """Read the incoming email from the workflow state."""
+def read_email(state: EmailState) -> dict:
+    """Validate and read the incoming email."""
 
-    email = state["email"]
+    email = state.get("email")
+
+    # Check whether email data exists
+    if not isinstance(email, dict):
+        raise ValueError("Invalid email: Email data must be a dictionary.")
+
+    # Validate required email fields
+    required_fields = ["sender", "subject", "body"]
+
+    for field in required_fields:
+        value = email.get(field)
+
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"Invalid email: '{field}' is missing or empty.")
 
     sender = email["sender"]
     subject = email["subject"]
     body = email["body"]
 
     print("Alfred received a new email")
-    print(f"Sender:{sender}")
-    print(f"Subject:{subject}")
-    print(f"Body:{body}")
+    print(f"Sender: {sender}")
+    print(f"Subject: {subject}")
+    print(f"Body: {body}")
 
-    return{
-        "messages": state["messages"]+[
+    return {
+        "messages": state.get("messages", []) + [
             {
                 "role": "system",
                 "content": f"Email received from {sender}"
@@ -64,12 +77,24 @@ def classify_email(state: EmailState) -> dict:
     else:
         result = response.content
 
-    is_spam = "SPAM: YES" in result.upper()
+    # Validate Gemini response
+    result = result.strip().upper()
+
+    if "SPAM: YES" not in result and "SPAM: NO" not in result:
+        raise ValueError("Invalid AI response: Spam classification is missing.")
+
+    is_spam = "SPAM: YES" in result
 
     spam_reason = None
 
     if is_spam:
+        if "REASON:" not in result:
+            raise ValueError("Invalid AI response: Spam reason is missing.")
+
         spam_reason = result.split("REASON:", 1)[-1].strip()
+
+        if not spam_reason:
+            raise ValueError("Invalid AI response: Spam reason is empty.")
 
     print(f"AI Spam Detection: {is_spam}")
 
@@ -143,7 +168,7 @@ def draft_response(state: EmailState) -> dict:
     """
 
     response = llm.invoke(prompt)
-
+    
     if isinstance(response.content, list):
         draft = " ".join(
             item["text"]
@@ -153,10 +178,15 @@ def draft_response(state: EmailState) -> dict:
     else:
         draft = response.content
 
+    draft = draft.strip()
+
+    if not draft:
+        raise ValueError("Invalid AI response: Email draft is empty.")
+
     print("AI email draft generated successfully.")
 
     return {
-        "email_draft": draft.strip()
+        "email_draft": draft
     }
 
 
